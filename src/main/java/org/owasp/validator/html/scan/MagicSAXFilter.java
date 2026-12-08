@@ -69,6 +69,8 @@ public class MagicSAXFilter extends DefaultFilter implements XMLDocumentFilter {
 	private boolean isNofollowAnchors;
 	private boolean isValidateParamAsEmbed;
 	private boolean inCdata = false;
+	// number of currently open raw text elements (textarea, xmp, ...), comments inside them are dropped
+	private int rawTextDepth = 0;
     // From policy
     private boolean preserveComments;
     private int maxInputSize;
@@ -91,6 +93,7 @@ public class MagicSAXFilter extends DefaultFilter implements XMLDocumentFilter {
         cssAttributes = null;
         cssScanner = null;
         inCdata = false;
+        rawTextDepth = 0;
 
     }
 
@@ -119,7 +122,9 @@ public class MagicSAXFilter extends DefaultFilter implements XMLDocumentFilter {
 
     public void comment(XMLString text, Augmentations augs) throws XNIException {
 
-		if (preserveComments) {
+		// Comments inside raw text elements are never kept: browsers do not parse them as
+		// comments, so their content could break out of the element (mutation XSS).
+		if (preserveComments && rawTextDepth == 0) {
 			String value = text.toString();
 			// Strip conditional directives regardless of the
 			// PRESERVE_COMMENTS setting.
@@ -148,6 +153,9 @@ public class MagicSAXFilter extends DefaultFilter implements XMLDocumentFilter {
     }
 
 	public void endElement(QName element, Augmentations augs) throws XNIException {
+        if (rawTextDepth > 0 && Constants.RAW_TEXT_ELEMENTS.contains(element.localpart.toLowerCase())) {
+            rawTextDepth--;
+        }
         Ops topOp = peekTop();
         if (Ops.REMOVE == topOp) {
 			// content is removed altogether
@@ -233,6 +241,9 @@ public class MagicSAXFilter extends DefaultFilter implements XMLDocumentFilter {
 		// see if we have a policy for this tag.
         String tagNameLowerCase = element.localpart.toLowerCase();
         Tag tag = policy.getTagByLowercaseName(tagNameLowerCase);
+        if (Constants.RAW_TEXT_ELEMENTS.contains(tagNameLowerCase)) {
+            rawTextDepth++;
+        }
 
 		/*
 		 * Handle the automatic translation of <param> to nested <embed> for IE.

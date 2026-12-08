@@ -46,6 +46,15 @@ public class Constants {
     	"iframe", "script", "link"
     };
 
+    /*
+     * Elements whose content browsers parse as raw text (no markup, no comments). A comment
+     * preserved inside one of them is re-parsed as text by the browser, so a "</tag>" in the
+     * comment closes the element and the rest of the comment becomes live markup (mXSS).
+     */
+    static final Set<String> RAW_TEXT_ELEMENTS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
+            "iframe", "noembed", "noframes", "noscript", "plaintext", "script", "style", "textarea", "title", "xmp"
+    )));
+
     static {
         Attribute paramNameAttr = new Attribute("name", Arrays.asList(Policy.ANYTHING_REGEXP), Collections.<String>emptyList(), null, null );
         Attribute paramValueAttr = new Attribute("value", Arrays.asList(Policy.ANYTHING_REGEXP), Collections.<String>emptyList(), null, null );
