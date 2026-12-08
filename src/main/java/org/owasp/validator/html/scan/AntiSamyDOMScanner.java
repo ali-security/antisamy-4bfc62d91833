@@ -729,7 +729,9 @@ public class AntiSamyDOMScanner extends AbstractAntiSamyScanner {
             // Strip conditional directives regardless of the
             // PRESERVE_COMMENTS setting.
             if (value != null) {
-                ((Comment) node).setData(conditionalDirectives.matcher(value).replaceAll(""));
+                value = conditionalDirectives.matcher(value).replaceAll("");
+                // Browsers may end the comment before NekoHTML did, keep only what stays a comment.
+                ((Comment) node).setData(truncateComment(value));
             }
         }
     }

@@ -130,6 +130,8 @@ public class MagicSAXFilter extends DefaultFilter implements XMLDocumentFilter {
 			// PRESERVE_COMMENTS setting.
 			if (value != null) {
                 value = conditionalDirectives.matcher(value).replaceAll("");
+                // Browsers may end the comment before NekoHTML did, keep only what stays a comment.
+                value = AbstractAntiSamyScanner.truncateComment(value);
 				super.comment(new XMLString(value.toCharArray(), 0, value.length()), augs);
 			}
 		}

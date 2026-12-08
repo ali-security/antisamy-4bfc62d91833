@@ -107,4 +107,29 @@ public abstract class AbstractAntiSamyScanner {
         
         return cleaned;
     }
+
+    /**
+     * Cuts the text of a preserved comment where a browser would end the comment. Browsers close a
+     * comment on {@code --!>} as well as on {@code -->}, and a comment whose text starts with
+     * {@code >} or {@code ->} is closed right away ({@code <!-->}, {@code <!--->}). NekoHTML only
+     * closes comments on {@code -->}, so whatever it read past such an ending was never sanitized,
+     * yet once the comment is written out a browser parses it as markup (mutation XSS). That part
+     * is dropped.
+     *
+     * @param text The text of the comment, without its delimiters.
+     * @return The part of the text a browser keeps inside the comment.
+     */
+    static String truncateComment(String text) {
+        if (text.startsWith(">") || text.startsWith("->")) {
+            return "";
+        }
+
+        int end = text.indexOf("--!>");
+        int dashEnd = text.indexOf("-->");
+        if (dashEnd >= 0 && (end < 0 || dashEnd < end)) {
+            end = dashEnd;
+        }
+
+        return end < 0 ? text : text.substring(0, end);
+    }
 }
