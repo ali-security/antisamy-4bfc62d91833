@@ -1427,4 +1427,52 @@ static final String test33 = "<html>\n"
             assertThat(saxOutput, not(containsString("javascript&#00058")));
         }
     }
+
+    @Test
+    public void testSmuggledTagsInStyleContentCase1() throws ScanException, PolicyException {
+        // HTML tags may be smuggled into a style tag after parsing input to an internal representation.
+        // If that happens, they should be treated as text content and not as children nodes.
+
+        Policy revised = policy.cloneWithDirective(Policy.USE_XHTML,"true");
+        assertThat(as.scan("<style/>b<![cdata[</style><a href=javascript:alert(1)>test", revised, AntiSamy.DOM).getCleanHTML(), not(containsString("javascript")));
+        assertThat(as.scan("<style/>b<![cdata[</style><a href=javascript:alert(1)>test", revised, AntiSamy.SAX).getCleanHTML(), not(containsString("javascript")));
+
+        Policy revised2 = policy.cloneWithDirective(Policy.USE_XHTML,"false");
+        assertThat(as.scan("<style/>b<![cdata[</style><a href=javascript:alert(1)>test", revised2, AntiSamy.DOM).getCleanHTML(), not(containsString("javascript")));
+        assertThat(as.scan("<style/>b<![cdata[</style><a href=javascript:alert(1)>test", revised2, AntiSamy.SAX).getCleanHTML(), not(containsString("javascript")));
+        assertThat(as.scan("<select<style/>W<xmp<script>alert(1)</script>", revised2, AntiSamy.DOM).getCleanHTML(), not(containsString("script")));
+        assertThat(as.scan("<select<style/>W<xmp<script>alert(1)</script>", revised2, AntiSamy.SAX).getCleanHTML(), not(containsString("script")));
+    }
+
+    @Test
+    public void testSmuggledTagsInStyleContentCase2() throws ScanException, PolicyException {
+        // Style tag processing was not handling correctly the value set to its child node that should
+        // be only text. On some mutation scenarios due to filtering tags by default, content was being
+        // smuggled and not properly sanitized by the output serializer.
+        Policy[] policies = new Policy[]{
+                policy,
+                policy.cloneWithDirective(Policy.USE_XHTML, "false")
+        };
+        for (Policy p : policies) {
+            String input = "<style/><listing/>]]><noembed></style><img src=x onerror=mxss(1)></noembed>";
+            assertThat(as.scan(input, p, AntiSamy.DOM).getCleanHTML(), not(containsString("mxss")));
+            assertThat(as.scan(input, p, AntiSamy.SAX).getCleanHTML(), not(containsString("mxss")));
+
+            input = "<style/><math>'<noframes ></style><img src=x onerror=mxss(1)></noframes>'";
+            assertThat(as.scan(input, p, AntiSamy.DOM).getCleanHTML(), not(containsString("mxss")));
+            assertThat(as.scan(input, p, AntiSamy.SAX).getCleanHTML(), not(containsString("mxss")));
+        }
+    }
+
+    @Test
+    public void testStyleTagContentStillSanitizedAsCss() throws ScanException, PolicyException {
+        // Legitimate style sheets must keep working after all children of a <style> are scanned
+        // as CSS, and the element must end up with a single text child.
+        String input = "<style type=\"text/css\">p { color: red; }</style>";
+        CleanResults cr = as.scan(input, policy, AntiSamy.DOM);
+        assertThat(cr.getCleanHTML(), containsString("color: red"));
+        org.w3c.dom.NodeList styles = ((org.w3c.dom.Element) cr.getCleanXMLDocumentFragment().getFirstChild()).getChildNodes();
+        assertEquals(1, styles.getLength());
+        assertEquals(org.w3c.dom.Node.TEXT_NODE, styles.item(0).getNodeType());
+    }
 }
